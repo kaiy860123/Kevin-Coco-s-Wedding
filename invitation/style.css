@@ -5541,3 +5541,40 @@ html.show-invitation-gate
     }
 
 }
+
+
+
+/* =========================================================
+   2026-10-15 RSVP SUBMIT SUCCESS STATE
+========================================================= */
+
+.submit-btn.is-submitted,
+.submit-btn.is-submitted:disabled {
+    opacity: 1 !important;
+    color: var(--background) !important;
+    background: var(--primary) !important;
+    border-color: var(--primary) !important;
+    cursor: default !important;
+    pointer-events: none !important;
+
+    font-family:
+        "Noto Serif TC",
+        "Cormorant Garamond",
+        serif;
+
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+}
+
+@media (max-width: 500px) {
+
+    .submit-btn.is-submitted,
+    .submit-btn.is-submitted:disabled {
+        font-size: 13px;
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+}

@@ -3909,11 +3909,20 @@ function setupRsvpForm(
     }
 
 
+    let submittedSuccessfully =
+        false;
+
+
     form.addEventListener(
         "submit",
         async event => {
 
             event.preventDefault();
+
+
+            if (submittedSuccessfully) {
+                return;
+            }
 
 
             const deadline =
@@ -4008,12 +4017,29 @@ function setupRsvpForm(
                 );
 
 
+                submittedSuccessfully =
+                    true;
+
+
                 status.textContent =
-                    "✓ 回覆已成功送出 · RSVP submitted successfully";
+                    "";
 
 
                 status.className =
                     "form-status success";
+
+
+                button.disabled =
+                    true;
+
+
+                button.classList.add(
+                    "is-submitted"
+                );
+
+
+                button.innerHTML =
+                    "✓ 回覆已成功送出 · RSVP submitted successfully";
 
 
                 form.reset();
@@ -4092,19 +4118,28 @@ function setupRsvpForm(
             }
             finally {
 
-                button.disabled =
-                    false;
+                if (!submittedSuccessfully) {
+
+                    button.disabled =
+                        false;
 
 
-                button.innerHTML = `
+                    button.classList.remove(
+                        "is-submitted"
+                    );
 
-                    <span>
-                        Submit RSVP
-                    </span>
 
-                    送出回覆
+                    button.innerHTML = `
 
-                `;
+                        <span>
+                            Submit RSVP
+                        </span>
+
+                        送出回覆
+
+                    `;
+
+                }
 
             }
 
