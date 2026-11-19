@@ -199,6 +199,9 @@
                 <button id="checkin-btn" class="btn-success btn-sm" style="flex:1;" onclick="toggleStatus('checkin')">✔️ 簽到</button>
                 <button id="gift-btn" class="btn-info btn-sm" style="flex:1;" onclick="toggleStatus('gift')">🎁 領餅</button>
             </div>
+            <div style="font-size:12px; color:#666; line-height:1.45; margin-top:2px;">
+                簽到會同步同領餅群組或同名賓客；完成後可直接接續領餅。
+            </div>
             
             <div style="display: flex; justify-content: space-between; border-top: 1px solid #eee; padding-top: 10px; margin-top: 5px;">
                 <button class="btn-danger btn-sm" id="delete-guest-btn" onclick="deleteGuest()">🗑️ 刪除</button>
@@ -676,20 +679,98 @@
             document.getElementById('guest-modal').style.display = 'flex';
         }
 
+        function getCheckinLinkedGuests(targetGuest) {
+            if (!targetGuest) return [];
+
+            const targetName = String(targetGuest.guestName || "").trim();
+            const targetGiftGroup = String(targetGuest.giftGroup || "").trim();
+            const hasGiftGroup = targetGiftGroup !== "" && targetGiftGroup !== "0";
+
+            return globalDatabase.filter(g => {
+                if (g.eventId !== currentEventId || g.id.startsWith("G_EMPTY_")) return false;
+
+                const sameName =
+                    targetName !== "" &&
+                    String(g.guestName || "").trim() === targetName;
+
+                const sameGiftGroup =
+                    hasGiftGroup &&
+                    String(g.giftGroup || "").trim() === targetGiftGroup;
+
+                return g.id === targetGuest.id || sameName || sameGiftGroup;
+            });
+        }
+
+        function showCheckinCompanionNotice(targetGuest, linkedGuests) {
+            const companions = linkedGuests.filter(g => g.id !== targetGuest.id);
+            const companionNames = companions
+                .map(g => String(g.guestName || "未命名").trim() || "未命名");
+
+            const namesText = companionNames.length > 0
+                ? companionNames.join("、")
+                : "無";
+
+            alert(
+                `✅ 簽到完成\n\n` +
+                `本次一併簽到：${linkedGuests.length} 人（含本人）\n` +
+                `同行人數：${companions.length} 人\n` +
+                `同行姓名：${namesText}`
+            );
+        }
+
         function toggleStatus(type) {
             const id = document.getElementById('edit-guest-id').value;
             const targetGuest = globalDatabase.find(g => g.id === id);
-            if (targetGuest) {
-                if(type === 'checkin') {
-                    const targetName = targetGuest.guestName; const newStatus = targetGuest.isCheckedIn === 1 ? 0 : 1;
-                    globalDatabase.forEach(g => { if (g.eventId === currentEventId && g.guestName === targetName && !g.id.startsWith("G_EMPTY_")) g.isCheckedIn = newStatus; });
+            if (!targetGuest) return;
+
+            if (type === 'checkin') {
+                const newStatus = targetGuest.isCheckedIn === 1 ? 0 : 1;
+                const linkedGuests = getCheckinLinkedGuests(targetGuest);
+
+                linkedGuests.forEach(g => {
+                    g.isCheckedIn = newStatus;
+                });
+
+                renderAll(true);
+
+                if (newStatus === 1) {
+                    showCheckinCompanionNotice(targetGuest, linkedGuests);
+
+                    const giftGroup = String(targetGuest.giftGroup || "").trim();
+
+                    if (giftGroup === "0") {
+                        closeModal('guest-modal');
+                    } else {
+                        // 簽到完成後直接刷新目前視窗，立即可點選「領餅」。
+                        openGuestModal(targetGuest.id);
+                    }
+                } else {
+                    closeModal('guest-modal');
                 }
-                if(type === 'gift') {
-                    const group = (targetGuest.giftGroup || "").trim(); const newStatus = targetGuest.isGiftClaimed === 1 ? 0 : 1;
-                    if (group && group !== "0") { globalDatabase.forEach(g => { if (g.eventId === currentEventId && g.giftGroup === group && !g.id.startsWith("G_EMPTY_")) g.isGiftClaimed = newStatus; }); } 
-                    else { targetGuest.isGiftClaimed = newStatus; }
+
+                return;
+            }
+
+            if (type === 'gift') {
+                const group = String(targetGuest.giftGroup || "").trim();
+                const newStatus = targetGuest.isGiftClaimed === 1 ? 0 : 1;
+
+                if (group && group !== "0") {
+                    globalDatabase.forEach(g => {
+                        if (
+                            g.eventId === currentEventId &&
+                            !g.id.startsWith("G_EMPTY_") &&
+                            String(g.giftGroup || "").trim() === group
+                        ) {
+                            g.isGiftClaimed = newStatus;
+                        }
+                    });
+                } else {
+                    targetGuest.isGiftClaimed = newStatus;
                 }
-                renderAll(true); closeModal('guest-modal');
+
+                renderAll(true);
+                closeModal('guest-modal');
             }
         }
 
