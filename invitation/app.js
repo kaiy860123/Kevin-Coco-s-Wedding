@@ -260,15 +260,15 @@ const weddingConfig = {
 
 
             rsvpDeadline:
-                "2026-11-30T23:59:59+08:00",
+                "2026-12-10T23:59:59+08:00",
 
 
             rsvpDeadlineZh:
-                "2026 年 11 月 30 日 23:59",
+                "2026 年 12 月 10 日 23:59",
 
 
             rsvpDeadlineEn:
-                "November 30, 2026 at 11:59 PM",
+                "December 10, 2026 at 11:59 PM",
 
 
             venueName:
@@ -506,15 +506,15 @@ timelineItems: [
 
 
             rsvpDeadline:
-                "2026-11-30T23:59:59+08:00",
+                "2026-12-10T23:59:59+08:00",
 
 
             rsvpDeadlineZh:
-                "2026 年 11 月 30 日 23:59",
+                "2026 年 12 月 10 日 23:59",
 
 
             rsvpDeadlineEn:
-                "November 30, 2026 at 11:59 PM",
+                "December 10, 2026 at 11:59 PM",
 
 
             eventCeremonyTime:
