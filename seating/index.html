@@ -2,26 +2,17 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>排座助手 Pro V10 (全版面與模組化版)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Kevin &amp; Coco｜婚禮接待與排座</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
-        
         /* 基礎佈局 */
         body { margin: 0; font-family: "Microsoft JhengHei", sans-serif; background-color: #f4f4f9; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
         
-        /* 頂部導航列 (合併標題與按鈕) */
-        .top-header { background-color: #1a1a1a; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.3); z-index: 100; }
-        .wedding-title { color: #d4af37; font-family: 'Great Vibes', cursive; font-size: 32px; margin: 0; padding: 10px 0; letter-spacing: 2px; }
-        .main-nav { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-        .nav-btn { padding: 8px 15px; background: none; border: none; color: #aaa; font-size: 15px; font-weight: bold; cursor: pointer; transition: 0.3s; border-bottom: 3px solid transparent; }
-        .nav-btn:hover { color: white; }
-        .nav-btn.active { color: white; border-bottom: 3px solid #0078D7; background-color: #333; }
-
         /* 懸浮賓客面板 */
         #guest-panel { display: none; position: absolute; top: 60px; left: 20px; width: 320px; max-height: 70vh; background: white; border: 1px solid #ccc; border-radius: 8px; z-index: 200; box-shadow: 0 4px 15px rgba(0,0,0,0.3); flex-direction: column; }
         .panel-header { padding: 10px 15px; background: #eee; display: flex; justify-content: space-between; align-items: center; border-radius: 8px 8px 0 0; font-weight: bold; border-bottom: 1px solid #ddd; }
@@ -87,19 +78,64 @@
         .cloud-online { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
         .cloud-offline { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
     </style>
+    <link rel="stylesheet" href="./reception.css?v=20261223">
 </head>
 <body>
-
-    <div class="top-header">
-        <h1 class="wedding-title">Kevin & Coco's Wedding</h1>
-        <div class="main-nav">
-            <button class="nav-btn active" id="nav-tainan-canvas" onclick="switchPage('tainan', 'canvas')">🗺️ 台南場地</button>
-            <button class="nav-btn" id="nav-nantou-canvas" onclick="switchPage('nantou', 'canvas')">🗺️ 南投場地</button>
-            <button class="nav-btn" id="nav-tainan-table" onclick="switchPage('tainan', 'table')">📋 台南名單</button>
-            <button class="nav-btn" id="nav-nantou-table" onclick="switchPage('nantou', 'table')">📋 南投名單</button>
-            <div id="cloud-status" class="cloud-offline">☁️ 連線中...</div>
+    <header class="site-head">
+        <div class="mast">
+            <div class="brand">
+                <svg width="34" height="32" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="14" cy="21" r="11"/><circle cx="26" cy="21" r="11"/>
+                    <path d="m20 8-4-5h8zM10 4l2 3M30 4l-2 3"/>
+                </svg>
+                Kevin &amp; Coco
+            </div>
+            <select id="event-select" aria-label="婚宴場次" onchange="switchPage(this.value,currentViewMode)">
+                <option value="tainan">台南場 · 1/17</option>
+                <option value="nantou">南投場 · 1/24</option>
+            </select>
+            <div id="cloud-status" class="cloud-offline" role="status">連線中</div>
         </div>
-    </div>
+        <nav class="roles" aria-label="現場分工">
+            <button data-view="desk" onclick="switchPage(currentEventId,'desk')">簽到領餅</button>
+            <button data-view="usher" onclick="switchPage(currentEventId,'usher')">帶位查詢</button>
+            <button data-view="manage" onclick="switchPage(currentEventId,'manage')">總召管理</button>
+        </nav>
+    </header>
+    <div id="sync-note" role="status" hidden></div>
+    <nav id="manage-nav" aria-label="總召工具" hidden>
+        <button data-view="manage" onclick="switchPage(currentEventId,'manage')">現場總覽</button>
+        <button data-view="table" onclick="switchPage(currentEventId,'table')">名單管理</button>
+        <button data-view="canvas" onclick="switchPage(currentEventId,'canvas')">場地排座</button>
+        <button id="share" onclick="shareLinks()">工作連結</button>
+    </nav>
+    <main id="reception" hidden>
+        <div class="work-head">
+            <div class="summary">
+                <h1 id="work-title"></h1>
+                <div id="totals"></div>
+            </div>
+            <div class="search-box">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+                </svg>
+                <input type="search" id="lookup" aria-label="查詢賓客" placeholder="搜尋姓名、關係、桌號或群組" autocomplete="off" enterkeyhint="search">
+                <button id="clear-search" aria-label="清除搜尋" hidden>×</button>
+            </div>
+            <div id="filters" aria-label="篩選賓客"></div>
+        </div>
+        <div id="matches">
+            <div id="result-note" aria-live="polite"></div>
+            <div id="guest-results"></div>
+        </div>
+    </main>
+    <dialog id="action" aria-labelledby="action-title">
+        <header><h2 id="action-title"></h2><button id="dismiss" aria-label="關閉視窗">×</button></header>
+        <section id="action-body"></section>
+        <div id="action-info" role="status" hidden></div>
+        <footer id="action-buttons"></footer>
+    </dialog>
+    <div id="receipt" role="status" hidden></div>
 
     <div id="guest-panel">
         <div class="panel-header">
@@ -114,7 +150,7 @@
         </div>
     </div>
 
-    <div id="toolbar-canvas" class="toolbar">
+    <div id="toolbar-canvas" class="toolbar" style="display:none;">
         <button class="btn-primary" onclick="toggleGuestList()">👥 待分配名單</button>
         <div style="background:rgba(255,255,255,0.1); padding:5px; border-radius:4px; display:flex; align-items:center; gap:5px;">
             場地: X <input type="number" id="grid-x" value="3" min="1"> Y <input type="number" id="grid-y" value="3" min="1">
@@ -126,7 +162,7 @@
         <button class="btn-success" onclick="exportLayoutExcel()">⬇️ 下載佈局</button>
         <button class="btn-info" onclick="exportCanvasImage()">📸 匯出場地圖</button>
         <div style="margin-left: auto; display: flex; gap: 10px; align-items:center;">
-            <span>單桌上限</span> <input type="number" id="global-max-guests" value="12" min="1" onchange="renderAll(true)">
+            <span>單桌上限</span> <input type="number" id="global-max-guests" value="12" min="1" onchange="renderAll(false)">
             <button id="lock-btn" class="btn-warning" onclick="toggleLock()">🔒 鎖定</button>
             <button id="toggle-view-btn" class="btn-primary" onclick="toggleGuestView()">👁️ 收起賓客</button>
         </div>
@@ -143,7 +179,7 @@
         </div>
     </div>
 
-    <div class="workspace" ondragover="allowDrop(event)" ondrop="dropToUnassigned(event)">
+    <div class="workspace" hidden ondragover="allowDrop(event)" ondrop="dropToUnassigned(event)">
         
         <div id="view-canvas" class="view-section" style="display: flex;">
             <div class="header-controls">
@@ -172,7 +208,7 @@
             </div>
             <table class="data-table">
                 <thead>
-                    <tr><th style="width: 100px;">狀態</th><th>桌號</th><th>桌名</th><th>姓名</th><th>關係</th><th>領餅群組</th><th>葷素</th><th>備註</th><th style="width: 120px;">操作</th></tr>
+                    <tr><th style="width: 100px;">狀態</th><th>桌號</th><th>桌名</th><th>姓名</th><th>關係</th><th>同行群組</th><th>領餅群組</th><th>葷素</th><th>備註</th><th style="width: 120px;">操作</th></tr>
                 </thead>
                 <tbody id="table-body"></tbody>
             </table>
@@ -187,7 +223,8 @@
                 <label style="flex:1;">姓名：<input type="text" id="edit-guest-name"></label>
                 <label style="flex:1;">關係：<input type="text" id="edit-guest-relation"></label>
             </div>
-            <label>領餅群組：<input type="text" id="edit-guest-gift-group" placeholder="同群組只需填寫相同名稱"></label>
+            <label>同行群組<input type="text" id="edit-party" placeholder="同團填同一代號，0 不預勾，留白沿用領餅群組"></label>
+            <label>領餅群組<input type="text" id="edit-guest-gift-group" placeholder="同組共領一份，0 免領，留白個別領"></label>
             <div style="display: flex; gap: 10px;">
                 <label style="flex:1;">葷素：<select id="edit-guest-diet"><option value="葷">葷</option><option value="素">素</option></select></label>
                 <label style="flex:1;">安排桌號：<select id="edit-guest-table"></select></label>
@@ -200,7 +237,7 @@
                 <button id="gift-btn" class="btn-info btn-sm" style="flex:1;" onclick="toggleStatus('gift')">🎁 領餅</button>
             </div>
             <div style="font-size:12px; color:#666; line-height:1.45; margin-top:2px;">
-                簽到會同步同領餅群組或同名賓客；完成後可直接接續領餅。
+                修改資料請先儲存。簽到時可勾選實際到場的人，取消簽到只影響本人。
             </div>
             
             <div style="display: flex; justify-content: space-between; border-top: 1px solid #eee; padding-top: 10px; margin-top: 5px;">
@@ -240,10 +277,6 @@
             measurementId: "G-XDE62910SE"
         };
 
-        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-        const db = firebase.database();
-        const dbRef = db.ref('weddingData');
-
         // ==========================================
         // [4] 全域狀態變數
         // ==========================================
@@ -255,39 +288,13 @@
         let isGuestsCollapsed = false; 
         let isToolbarCollapsed = false; 
         let globalGridParams = { x: 3, y: 3 }; 
-        let isReceivingCloudData = false; 
-        let isCloudInitialized = false; 
-
-        // ==========================================
-        // [5] 生命週期與頁面路由
-        // ==========================================
-        window.onload = function() {
-            try { loadFromStorage(); } catch (e) { localStorage.clear(); }
+        window.addEventListener('DOMContentLoaded', () => {
+            if (!staffView) {
+                try { loadFromStorage(); } catch (e) { globalDatabase = []; }
+            }
+            setupReception();
             initCloudSync();
-            switchPage('tainan', 'canvas'); 
-        };
-
-        function switchPage(eventId, viewMode) {
-            currentEventId = eventId; 
-            currentViewMode = viewMode;
-            
-            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
-            document.getElementById(`nav-${eventId}-${viewMode}`).classList.add('active');
-
-            applyToolbarState();
-
-            document.getElementById('view-canvas').style.display = viewMode === 'canvas' ? 'flex' : 'none';
-            document.getElementById('view-table').style.display = viewMode === 'table' ? 'flex' : 'none';
-            
-            // 切換頁面時關閉懸浮名單
-            document.getElementById('guest-panel').style.display = 'none';
-
-            const eventName = eventId === 'tainan' ? '台南晶英' : '南投涵碧樓';
-            document.getElementById('canvas-title').innerText = `${eventName} - 場地座位區`;
-            document.getElementById('table-title').innerText = `${eventName} - 賓客名單總表`;
-
-            renderAll(false); 
-        }
+        });
 
         // ==========================================
         // [6] 資料同步與統計邏輯
@@ -313,58 +320,14 @@
             });
         }
 
-        function saveToCloud() {
-            if (isReceivingCloudData || !isCloudInitialized) return; 
-            dbRef.set({ guests: globalDatabase, positions: globalTablePositions, grid: globalGridParams });
-        }
-
-        function initCloudSync() {
-            const statusIndicator = document.getElementById('cloud-status');
-            db.ref('.info/connected').on('value', function(snap) {
-                if (snap.val() === true) {
-                    statusIndicator.className = "cloud-online";
-                    statusIndicator.innerText = "☁️ 雲端已連線";
-                } else {
-                    statusIndicator.className = "cloud-offline";
-                    statusIndicator.innerText = "⚠️ 離線中";
-                }
-            });
-
-            dbRef.on('value', (snapshot) => {
-                isReceivingCloudData = true; 
-                const data = snapshot.val();
-                if (data) {
-                    globalDatabase = data.guests || [];
-                    globalTablePositions = data.positions || {};
-                    globalGridParams = data.grid || { x: 3, y: 3 };
-                    globalDatabase.forEach(g => { 
-                        if (g.isCheckedIn === undefined) g.isCheckedIn = 0; 
-                        if (g.isGiftClaimed === undefined) g.isGiftClaimed = 0; 
-                        if (g.giftGroup === undefined) g.giftGroup = "";
-                    });
-                }
-                isCloudInitialized = true; 
-                renderAll(false); 
-                isReceivingCloudData = false; 
-            });
-        }
-
         function updateStatsUI() {
             const currentEventGuests = globalDatabase.filter(g => g.eventId === currentEventId && !g.id.startsWith("G_EMPTY_"));
             const totalGuests = currentEventGuests.length;
             const checkedInCount = currentEventGuests.filter(g => g.isCheckedIn === 1).length;
             
-            const getGroupKey = (g) => {
-                const group = String(g.giftGroup || "").trim();
-                return (group && group !== "0") ? group : "INDIV_" + g.id;
-            };
-            const allGroups = [...new Set(currentEventGuests.filter(g => String(g.giftGroup).trim() !== "0").map(g => getGroupKey(g)))];
-            const totalGroups = allGroups.length;
-            
-            const claimedGroups = allGroups.filter(groupKey => {
-                return currentEventGuests.some(g => getGroupKey(g) === groupKey && g.isGiftClaimed === 1);
-            }).length;
-            
+            const gifts = giftTotals(currentEventGuests);
+            const totalGroups = gifts.total;
+            const claimedGroups = gifts.claimed;
             const pctCheck = totalGuests === 0 ? 0 : Math.round((checkedInCount / totalGuests) * 100);
             const pctGift = totalGroups === 0 ? 0 : Math.round((claimedGroups / totalGroups) * 100);
             
@@ -378,8 +341,11 @@
         // [7] 核心視圖渲染 (Render)
         // ==========================================
         function renderAll(triggerCloudSave = true) {
-            saveToStorage(); 
-            if (triggerCloudSave) saveToCloud();
+            if (triggerCloudSave) return saveToCloud();
+            if (!staffView) {
+                try { saveToStorage(); } catch (e) { /* Private browsing may block storage. */ }
+            }
+            if (isReception()) return renderReception();
             if (currentViewMode === 'canvas') renderCanvas();
             if (currentViewMode === 'table') {
                 renderTable();
@@ -432,7 +398,7 @@
                 let checkMark = guest.isCheckedIn === 1 ? "✅ " : "";
                 let giftMark = guest.isGiftClaimed === 1 ? "🎁 " : "";
                 let childTag = guest.isChild ? "[兒]" : "";
-                div.innerHTML = `${checkMark}${giftMark}${guest.relation} - <b>${guest.guestName}</b> (${guest.diet}) ${childTag}`;
+                div.innerHTML = `${checkMark}${giftMark}${escapeText(guest.relation)} - <b>${escapeText(guest.guestName)}</b> (${escapeText(guest.diet)}) ${childTag}`;
                 unassignedContainer.appendChild(div);
             });
 
@@ -470,15 +436,17 @@
                 
                 tr.innerHTML = `
                     <td>${checkHtml}<br>${giftHtml}</td>
-                    <td>${guest.tableNo || '-'}</td>
-                    <td>${guest.tableName || '-'}</td>
-                    <td style="font-weight:bold;">${guest.guestName}</td>
-                    <td>${guest.relation}</td>
-                    <td>${guest.giftGroup || '-'}</td>
-                    <td>${guest.diet}</td>
-                    <td>${guest.note}</td>
-                    <td><button class="btn-primary btn-sm" onclick="openGuestModal('${guest.id}')">✏️ 編輯</button></td>
+                    <td>${escapeText(guest.tableNo || '-')}</td>
+                    <td>${escapeText(guest.tableName || '-')}</td>
+                    <td style="font-weight:bold;">${escapeText(guest.guestName)}</td>
+                    <td>${escapeText(guest.relation)}</td>
+                    <td>${escapeText(partyOf(guest) || '-')}</td>
+                    <td>${escapeText(cakeOf(guest) || '-')}</td>
+                    <td>${escapeText(guest.diet)}</td>
+                    <td>${escapeText(guest.note)}</td>
+                    <td><button class="btn-primary btn-sm">✏️ 編輯</button></td>
                 `;
+                tr.querySelector('button').onclick = () => openGuestModal(guest.id);
                 tbody.appendChild(tr);
             });
         }
@@ -503,7 +471,7 @@
 
             const centerTable = document.createElement("div");
             centerTable.className = "dining-table";
-            centerTable.innerHTML = `<span>${tableData.tableNo}</span><span>${tableData.tableName}</span><span>[${currentCount}/${maxGuests}]</span>`;
+            centerTable.innerHTML = `<span>${escapeText(tableData.tableNo)}</span><span>${escapeText(tableData.tableName)}</span><span>[${currentCount}/${maxGuests}]</span>`;
             wrapper.appendChild(centerTable);
 
             const radius = 125; const centerX = 160; const centerY = 160; 
@@ -526,7 +494,7 @@
                 let checkTag = guest.isCheckedIn === 1 ? "✅" : "";
                 let giftTag = guest.isGiftClaimed === 1 ? "🎁" : "";
                 let childTag = guest.isChild ? "<br>[兒]" : "";
-                guestCircle.innerHTML = `<b>${checkTag}${giftTag}${guest.relation}</b><br>${guest.guestName}<br>(${guest.diet})${childTag}`;
+                guestCircle.innerHTML = `<b>${checkTag}${giftTag}${escapeText(guest.relation)}</b><br>${escapeText(guest.guestName)}<br>(${escapeText(guest.diet)})${childTag}`;
                 wrapper.appendChild(guestCircle);
             });
             canvas.appendChild(wrapper);
@@ -583,6 +551,7 @@
         function allowDrop(event) { event.preventDefault(); }
         
         function dropToTable(event, tableNo, tableName) {
+            event.stopPropagation();
             event.preventDefault(); const guestId = event.dataTransfer.getData("text/plain"); const guestIndex = globalDatabase.findIndex(g => g.id === guestId);
             if (guestIndex !== -1) { globalDatabase[guestIndex].tableNo = tableNo; globalDatabase[guestIndex].tableName = tableName; } renderAll(true);
         }
@@ -636,20 +605,24 @@
         }
 
         function openGuestModal(guestId = null) {
+            const editing = guestId ? eventGuests().find(g => g.id === guestId) : null;
+            if (guestId && !editing) return;
+            editingKey = editing ? editorKey(editing) : '';
+            document.getElementById('edit-party').value = partyOf(editing);
             const tableSelect = document.getElementById('edit-guest-table');
             tableSelect.innerHTML = '<option value="">(待分配)</option>';
             const tables = [...new Set(globalDatabase.filter(g => g.eventId === currentEventId && g.tableNo).map(g => g.tableNo))];
             tables.forEach(tNo => {
                 const tName = globalDatabase.find(g => g.eventId === currentEventId && g.tableNo === tNo).tableName || `第 ${tNo} 桌`;
-                tableSelect.innerHTML += `<option value="${tNo}">${tNo} - ${tName}</option>`;
+                tableSelect.add(new Option(`${tNo} - ${tName}`, tNo));
             });
 
             const checkinBtn = document.getElementById('checkin-btn');
             const giftBtn = document.getElementById('gift-btn');
 
             if (guestId) {
-                const guest = globalDatabase.find(g => g.id === guestId);
-                const giftGroup = String(guest.giftGroup || "").trim();
+                const guest = editing;
+                const giftGroup = cakeOf(guest);
 
                 document.getElementById('modal-title').innerText = "編輯賓客資料";
                 document.getElementById('edit-guest-id').value = guest.id;
@@ -666,7 +639,7 @@
                 
                 if (giftGroup === "0") { giftBtn.style.display = "none"; } else {
                     giftBtn.style.display = "block";
-                    if (guest.isGiftClaimed === 1) { giftBtn.innerText = "❌ 取消領餅"; giftBtn.className = "btn-warning btn-sm"; } else { giftBtn.innerText = "🎁 領餅"; giftBtn.className = "btn-info btn-sm"; }
+                    if (hasClaim(guest, eventGuests())) { giftBtn.innerText = "❌ 取消領餅"; giftBtn.className = "btn-warning btn-sm"; } else { giftBtn.innerText = "🎁 領餅"; giftBtn.className = "btn-info btn-sm"; }
                 }
                 if (guest.isCheckedIn === 1) { checkinBtn.innerText = "❌ 取消簽到"; checkinBtn.className = "btn-warning btn-sm"; } else { checkinBtn.innerText = "✔️ 簽到"; checkinBtn.className = "btn-success btn-sm"; }
             } else {
@@ -679,119 +652,57 @@
             document.getElementById('guest-modal').style.display = 'flex';
         }
 
-        function getCheckinLinkedGuests(targetGuest) {
-            if (!targetGuest) return [];
-
-            const targetName = String(targetGuest.guestName || "").trim();
-            const targetGiftGroup = String(targetGuest.giftGroup || "").trim();
-            const hasGiftGroup = targetGiftGroup !== "" && targetGiftGroup !== "0";
-
-            return globalDatabase.filter(g => {
-                if (g.eventId !== currentEventId || g.id.startsWith("G_EMPTY_")) return false;
-
-                const sameName =
-                    targetName !== "" &&
-                    String(g.guestName || "").trim() === targetName;
-
-                const sameGiftGroup =
-                    hasGiftGroup &&
-                    String(g.giftGroup || "").trim() === targetGiftGroup;
-
-                return g.id === targetGuest.id || sameName || sameGiftGroup;
-            });
+        let editingKey = '';
+        function editorKey(guest) {
+            return JSON.stringify([guestDetails(guest), guest.isCheckedIn, hasClaim(guest, eventGuests())]);
         }
-
-        function showCheckinCompanionNotice(targetGuest, linkedGuests) {
-            const companions = linkedGuests.filter(g => g.id !== targetGuest.id);
-            const companionNames = companions
-                .map(g => String(g.guestName || "未命名").trim() || "未命名");
-
-            const namesText = companionNames.length > 0
-                ? companionNames.join("、")
-                : "無";
-
-            alert(
-                `✅ 簽到完成\n\n` +
-                `本次一併簽到：${linkedGuests.length} 人（含本人）\n` +
-                `同行人數：${companions.length} 人\n` +
-                `同行姓名：${namesText}`
-            );
+        function validEdit() {
+            const id = document.getElementById('edit-guest-id').value;
+            const guest = eventGuests().find(g => g.id === id);
+            if (id && (!guest || editorKey(guest) !== editingKey)) {
+                closeModal('guest-modal');
+                alert("此賓客資料已變更，請重新開啟確認。");
+                return false;
+            }
+            return true;
         }
 
         function toggleStatus(type) {
-            const id = document.getElementById('edit-guest-id').value;
-            const targetGuest = globalDatabase.find(g => g.id === id);
-            if (!targetGuest) return;
-
-            if (type === 'checkin') {
-                const newStatus = targetGuest.isCheckedIn === 1 ? 0 : 1;
-                const linkedGuests = getCheckinLinkedGuests(targetGuest);
-
-                linkedGuests.forEach(g => {
-                    g.isCheckedIn = newStatus;
-                });
-
-                renderAll(true);
-
-                if (newStatus === 1) {
-                    showCheckinCompanionNotice(targetGuest, linkedGuests);
-
-                    const giftGroup = String(targetGuest.giftGroup || "").trim();
-
-                    if (giftGroup === "0") {
-                        closeModal('guest-modal');
-                    } else {
-                        // 簽到完成後直接刷新目前視窗，立即可點選「領餅」。
-                        openGuestModal(targetGuest.id);
-                    }
-                } else {
-                    closeModal('guest-modal');
-                }
-
-                return;
-            }
-
-            if (type === 'gift') {
-                const group = String(targetGuest.giftGroup || "").trim();
-                const newStatus = targetGuest.isGiftClaimed === 1 ? 0 : 1;
-
-                if (group && group !== "0") {
-                    globalDatabase.forEach(g => {
-                        if (
-                            g.eventId === currentEventId &&
-                            !g.id.startsWith("G_EMPTY_") &&
-                            String(g.giftGroup || "").trim() === group
-                        ) {
-                            g.isGiftClaimed = newStatus;
-                        }
-                    });
-                } else {
-                    targetGuest.isGiftClaimed = newStatus;
-                }
-
-                renderAll(true);
-                closeModal('guest-modal');
-            }
+            if (!validEdit()) return;
+            const guest = eventGuests().find(g => g.id === document.getElementById('edit-guest-id').value);
+            if (!guest) return;
+            closeModal('guest-modal');
+            if (type === 'checkin') return guest.isCheckedIn ? undoArrival(guest) : checkIn(guest);
+            if (hasClaim(guest, eventGuests())) return undoGift(guest);
+            giftDialog([guest], false);
         }
 
         function saveGuestEdit() {
+            if (!validEdit()) return;
+            const party = document.getElementById("edit-party").value.trim();
             const id = document.getElementById('edit-guest-id').value; const name = document.getElementById('edit-guest-name').value.trim();
             if (!name) return alert("請輸入姓名！"); const tableNo = document.getElementById('edit-guest-table').value; let tableName = "";
             if (tableNo) { const existingGuest = globalDatabase.find(g => g.eventId === currentEventId && g.tableNo === tableNo); tableName = existingGuest ? existingGuest.tableName : `第 ${tableNo} 桌`; }
             if (id) {
                 const idx = globalDatabase.findIndex(g => g.id === id);
                 if (idx > -1) {
-                    globalDatabase[idx].guestName = name; globalDatabase[idx].relation = document.getElementById('edit-guest-relation').value;
-                    globalDatabase[idx].giftGroup = document.getElementById('edit-guest-gift-group').value.trim(); globalDatabase[idx].diet = document.getElementById('edit-guest-diet').value; 
+                    const original = globalDatabase[idx];
+                    const giftGroup = document.getElementById('edit-guest-gift-group').value.trim();
+                    if (giftGroup !== cakeOf(original) && (hasClaim(original, eventGuests()) ||
+                        hasClaim({...original, giftGroup}, eventGuests()))) {
+                        return alert("原群組或新群組已有領餅紀錄，請先核對發放狀況，再調整群組。");
+                    }
+                    globalDatabase[idx].party = party; globalDatabase[idx].guestName = name; globalDatabase[idx].relation = document.getElementById('edit-guest-relation').value;
+                    globalDatabase[idx].giftGroup = giftGroup; globalDatabase[idx].diet = document.getElementById('edit-guest-diet').value;
                     globalDatabase[idx].tableNo = tableNo; globalDatabase[idx].tableName = tableName; globalDatabase[idx].isChild = document.getElementById('edit-guest-child').checked; globalDatabase[idx].note = document.getElementById('edit-guest-note').value;
                 }
             } else {
-                globalDatabase.push({ id: "G_" + Date.now(), eventId: currentEventId, tableNo: tableNo, tableName: tableName, guestName: name, relation: document.getElementById('edit-guest-relation').value || "其他", giftGroup: document.getElementById('edit-guest-gift-group').value.trim(), diet: document.getElementById('edit-guest-diet').value, isChild: document.getElementById('edit-guest-child').checked, note: document.getElementById('edit-guest-note').value, isCheckedIn: 0, isGiftClaimed: 0 });
+                globalDatabase.push({ id: "G_" + Date.now(), eventId: currentEventId, tableNo: tableNo, tableName: tableName, guestName: name, party, relation: document.getElementById('edit-guest-relation').value || "其他", giftGroup: document.getElementById('edit-guest-gift-group').value.trim(), diet: document.getElementById('edit-guest-diet').value, isChild: document.getElementById('edit-guest-child').checked, note: document.getElementById('edit-guest-note').value, isCheckedIn: 0, isGiftClaimed: 0 });
             }
             renderAll(true); closeModal('guest-modal');
         }
 
-        function deleteGuest() { const id = document.getElementById('edit-guest-id').value; if (confirm("確定要刪除這位賓客嗎？")) { globalDatabase = globalDatabase.filter(g => g.id !== id); renderAll(true); closeModal('guest-modal'); } }
+        function deleteGuest() { if (!validEdit()) return; const id = document.getElementById('edit-guest-id').value; if (confirm("確定要刪除這位賓客嗎？")) { globalDatabase = globalDatabase.filter(g => g.id !== id); renderAll(true); closeModal('guest-modal'); } }
         function closeModal(modalId) { document.getElementById(modalId).style.display = 'none'; }
         
         function updateGrid() { globalGridParams.x = parseInt(document.getElementById("grid-x").value) || 1; globalGridParams.y = parseInt(document.getElementById("grid-y").value) || 1; renderAll(true); }
@@ -810,7 +721,7 @@
             const nextNo = tableNos.length > 0 ? Math.max(...tableNos) + 1 : 1;
             globalDatabase.push({ id: "G_EMPTY_" + Date.now(), eventId: currentEventId, tableNo: nextNo.toString(), tableName: `自訂桌 ${nextNo}`, guestName: "空位預留", relation: "無", diet: "-", isChild: false, note: "", isCheckedIn: 0, isGiftClaimed: 0, giftGroup: "" }); renderAll(true);
         }
-        function clearAllData() { if (confirm("⚠️ 警告：確定要清空當前場次嗎？")) { globalDatabase = globalDatabase.filter(g => g.eventId !== currentEventId); Object.keys(globalTablePositions).forEach(key => { if (key.startsWith(currentEventId + "_")) delete globalTablePositions[key]; }); renderAll(true); } }
+        function clearAllData() { if (prompt(`清空將刪除${eventLabel()}所有賓客與座位。請輸入「${eventLabel()}」確認。`) === eventLabel()) { globalDatabase = globalDatabase.filter(g => g.eventId !== currentEventId); Object.keys(globalTablePositions).forEach(key => { if (key.startsWith(currentEventId + "_")) delete globalTablePositions[key]; }); renderAll(true); } }
 
         // ==========================================
         // [10] 匯出/匯入與截圖功能
@@ -818,24 +729,28 @@
         function exportExcel() {
             const currentEventGuests = globalDatabase.filter(g => g.eventId === currentEventId && !g.id.startsWith("G_EMPTY_"));
             if (currentEventGuests.length === 0) return alert("目前沒有賓客資料。");
-            const exportData = currentEventGuests.map(g => ({ "簽到狀態": g.isCheckedIn === 1 ? "已簽到" : "未簽到", "喜餅狀態": g.isGiftClaimed === 1 ? "已領取" : "未領取", "桌號": g.tableNo || "", "桌名": g.tableName || "", "來賓關係": g.relation || "", "領餅群組": g.giftGroup || "", "來賓姓名": g.guestName || "", "葷素": g.diet || "葷", "是否為兒童": g.isChild ? "是" : "否", "備註": g.note || "" }));
+            const exportData = currentEventGuests.map(g => ({ "簽到狀態": g.isCheckedIn === 1 ? "已簽到" : "未簽到", "喜餅狀態": g.isGiftClaimed === 1 ? "已領取" : "未領取", "桌號": g.tableNo || "", "桌名": g.tableName || "", "來賓關係": g.relation || "", "同行群組": partyOf(g), "領餅群組": cakeOf(g), "來賓姓名": g.guestName || "", "葷素": g.diet || "葷", "是否為兒童": g.isChild ? "是" : "否", "備註": g.note || "" }));
             const ws = XLSX.utils.json_to_sheet(exportData); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "名單與狀態"); XLSX.writeFile(wb, `賓客狀態_${currentEventId}.xlsx`);
         }
 
         function handleExcelUpload(event) {
-            const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
-            reader.onload = function(e) {
+            const file = event.target.files[0]; if (!file) return; const eventId = currentEventId; const reader = new FileReader();
+            reader.onload = async function(e) {
+                if (eventId !== currentEventId) { event.target.value = ''; return alert('場次已切換，請重新匯入。'); }
                 try {
                     const data = new Uint8Array(e.target.result); const workbook = XLSX.read(data, { type: 'array' }); const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
-                    jsonData.forEach(row => { globalDatabase.push({ id: "G_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9), eventId: currentEventId, tableNo: String(row["桌號"] || "").trim(), tableName: row["桌名"] || "", guestName: row["來賓姓名"] || "未命名", relation: row["來賓關係"] || "其他", giftGroup: String(row["領餅群組"] || "").trim(), diet: row["葷素"] || "葷", isChild: row["是否為兒童"] === "是" || row["是否為兒童"] === true, note: row["備註"] || "", isCheckedIn: (row["簽到狀態"] === "已簽到" || row["簽到狀態"] == 1) ? 1 : 0, isGiftClaimed: (row["喜餅狀態"] === "已領取" || row["喜餅狀態"] == 1) ? 1 : 0 }); });
-                    renderAll(true); alert("匯入成功！");
+                    if (!jsonData.length || !jsonData.some(row => row["來賓姓名"])) throw new Error();
+                    if (!confirm(`將新增 ${jsonData.length} 筆到${eventLabel()}名單。重複匯入會新增重複的賓客，確定繼續？`)) { event.target.value = ''; return; }
+                    jsonData.forEach(row => { globalDatabase.push({ id: "G_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9), eventId: currentEventId, tableNo: String(row["桌號"] || "").trim(), tableName: row["桌名"] || "", guestName: row["來賓姓名"] || "未命名", relation: row["來賓關係"] || "其他", party: String(row["同行群組"] ?? "").trim(), giftGroup: String(row["領餅群組"] ?? "").trim(), diet: row["葷素"] || "葷", isChild: row["是否為兒童"] === "是" || row["是否為兒童"] === true, note: row["備註"] || "", isCheckedIn: (row["簽到狀態"] === "已簽到" || row["簽到狀態"] == 1) ? 1 : 0, isGiftClaimed: (row["喜餅狀態"] === "已領取" || row["喜餅狀態"] == 1) ? 1 : 0 }); });
+                    if (await renderAll(true)) alert("匯入成功！");
                 } catch (error) { alert("Excel 讀取失敗。"); } event.target.value = ''; 
             }; reader.readAsArrayBuffer(file);
         }
 
         function handleLayoutUpload(event) {
-            const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
-            reader.onload = function(e) {
+            const file = event.target.files[0]; if (!file) return; const eventId = currentEventId; const reader = new FileReader();
+            reader.onload = async function(e) {
+                if (eventId !== currentEventId) { event.target.value = ''; return alert('場次已切換，請重新匯入。'); }
                 try {
                     const data = new Uint8Array(e.target.result); const workbook = XLSX.read(data, { type: 'array' }); const gridData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
                     let minRow = Infinity; let minCol = Infinity; let tablesToUpdate = [];
@@ -843,7 +758,7 @@
                     if (tablesToUpdate.length > 0) {
                         let maxX = 1; let maxY = 1;
                         tablesToUpdate.forEach(t => { let nR = t.r - minRow; let nC = t.c - minCol; globalTablePositions[`${currentEventId}_${t.tableNo}`] = { x: nC * 350 + 15, y: nR * 350 + 15 }; maxX = Math.max(maxX, nC + 1); maxY = Math.max(maxY, nR + 1); });
-                        globalGridParams.x = Math.max(globalGridParams.x, maxX); globalGridParams.y = Math.max(globalGridParams.y, maxY); renderAll(true); alert("佈局讀取成功！");
+                        globalGridParams.x = Math.max(globalGridParams.x, maxX); globalGridParams.y = Math.max(globalGridParams.y, maxY); if (await renderAll(true)) alert("佈局讀取成功！");
                     } else { alert("佈局匯入失敗：未能比對到有效桌號。"); }
                 } catch (error) { alert("佈局讀取失敗。"); } event.target.value = '';
             }; reader.readAsArrayBuffer(file);
@@ -869,5 +784,7 @@
             }).catch(err => { alert("截圖發生錯誤！"); canvasEl.style.width = origWidth; canvasEl.style.height = origHeight; });
         }
     </script>
+    <script src="./sync.js?v=20261223"></script>
+    <script src="./reception.js?v=20261223"></script>
 </body>
 </html>
