@@ -137,7 +137,7 @@ async function transactGuests(fn) {
 }
 
 function seatingFingerprint(data) {
-    const guests = data.guests.map(({ isCheckedIn, isGiftClaimed, ...guest }) => guest);
+    const guests = data.guests.map(({ isCheckedIn, isGiftClaimed, giftRevision, ...guest }) => guest);
     // Firebase can reorder object keys. Only the order of guests affects seating.
     return JSON.stringify({ guests, positions: data.positions, grid: data.grid }, (_, value) => {
         if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
@@ -161,14 +161,19 @@ async function saveToCloud() {
                 const edit = edits.get(guest.id);
                 const old = base.guests[i];
                 if ((!edit || edit.giftGroup !== guest.giftGroup) &&
-                    (old.isCheckedIn !== guest.isCheckedIn || old.isGiftClaimed !== guest.isGiftClaimed)) {
+                    (old.isCheckedIn !== guest.isCheckedIn || old.isGiftClaimed !== guest.isGiftClaimed ||
+                     old.giftRevision !== guest.giftRevision)) {
                     return undefined;
                 }
                 byId.set(guest.id, guest);
             }
             const guests = proposed.guests.map(edit => {
                 const saved = byId.get(edit.id);
-                return saved ? { ...edit, isCheckedIn: saved.isCheckedIn, isGiftClaimed: saved.isGiftClaimed } : edit;
+                if (!saved) return edit;
+                const merged = { ...edit, isCheckedIn: saved.isCheckedIn, isGiftClaimed: saved.isGiftClaimed };
+                if (saved.giftRevision == null) delete merged.giftRevision;
+                else merged.giftRevision = saved.giftRevision;
+                return merged;
             });
             return { ...current, ...proposed, guests };
         });

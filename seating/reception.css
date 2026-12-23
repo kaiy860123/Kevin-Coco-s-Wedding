@@ -137,6 +137,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 #guest-results .primary, #action .primary { background: var(--green); color: white; }
 #guest-results .soft, #action .soft { background: var(--sage); color: var(--green); }
 #guest-results .gift, #action .gift { background: #914e32; color: white; }
+#guest-results .undo-gift { color: #833f2e; background: #fff5ed; border: 1px solid #e7cabb; padding: 8px 10px; }
 #action .danger { background: #973a34; color: white; }
 #guest-results .primary, #guest-results .soft, #guest-results .gift { min-width: 85px; }
 #guest-results button:not(:disabled):active, #action button:not(:disabled):active { transform: scale(.97); }
@@ -272,6 +273,8 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
     .person-name { font-size: 17px; }
     .detail { font-size: 13px; }
     .row-actions { flex-direction: column; gap: 0; }
+    #guest-results .undo-gift { font-size: 14px; padding: 7px; min-width: 72px; }
+    #guest-results .undo-gift + button { margin-top: 4px; }
     #guest-results .primary, #guest-results .soft, #guest-results .gift { min-width: 72px; padding: 9px; }
     #guest-results .arrived { padding: 5px 1px; }
     #guest-results .gift + .arrived { min-height: 36px; }
@@ -282,6 +285,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
     .modal-content { padding: 14px; }
 }
 @media (max-width: 365px) {
+    #filters button { font-size: 13px; padding-inline: 0; }
     .brand svg { display: none; }
     .brand { font-size: 16px; }
     #totals { flex-direction: column; align-items: end; gap: 0; }

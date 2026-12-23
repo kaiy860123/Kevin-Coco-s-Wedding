@@ -179,12 +179,16 @@ function renderReception(reset = false) {
         ['all', '全部', () => true],
         ['absent', '未到', g => !g.isCheckedIn],
         ['here', '已到', g => g.isCheckedIn],
-        ...usher ? [] : [['gift', '待領餅', g => g.isCheckedIn && gifts.waiting.has(giftKey(g))]],
+        ...usher ? [] : [
+            ['gift', '待領餅', g => g.isCheckedIn && gifts.waiting.has(giftKey(g))],
+            ['claimed', '已領餅', g => gifts.taken.has(giftKey(g))]
+        ],
         ['unassigned', '待排桌', g => !g.tableNo]
     ];
     el('filters').replaceChildren();
     for (const [key, label, test] of filters) {
-        const count = key === 'gift' ? gifts.waiting.size + ' 組' : guests.filter(test).length;
+        const count = key === 'gift' ? gifts.waiting.size + ' 組'
+            : key === 'claimed' ? gifts.claimed + ' 組' : guests.filter(test).length;
         const b = button(label, '', () => { activeFilter = key; renderReception(true); });
         b.append(node('span', '', count));
         b.setAttribute('aria-pressed', key === activeFilter);
@@ -195,6 +199,7 @@ function renderReception(reset = false) {
     const results = guests.filter(g => test(g) && matchesGuest(g, query));
     const note = el('result-note');
     note.textContent = activeFilter === 'gift' ? '只列出已到且尚未領餅的賓客，同組僅發一份。'
+        : activeFilter === 'claimed' ? '同組共領一份。若誤登，可從任一組員撤銷整組領餅。'
         : query ? `找到 ${results.length} 位賓客` : '';
     const fragment = document.createDocumentFragment();
     for (const g of results) {
@@ -207,6 +212,9 @@ function renderReception(reset = false) {
         if (currentViewMode === 'manage' && g.note) who.append(node('div', 'detail', g.note));
         const actions = node('div', 'row-actions');
         row.append(seat, who, actions);
+        if (!usher && claimed && cakeOf(g) !== '0') {
+            actions.append(button('撤銷領餅', 'write undo-gift', () => undoGift(g)));
+        }
         if (usher) {
             who.append(node('small', g.isCheckedIn ? 'arrived' : 'detail', g.isCheckedIn ? '已簽到' : '未簽到'));
             if (g.tableNo) actions.append(button('看位置', 'primary', () => showTable(g)));
@@ -432,15 +440,25 @@ function undoArrival(g) {
 function changeGift(rows, expected, group, claim, requireArrival) {
     const live = verifyGuest(rows, expected);
     const members = giftMembers(live, eventGuests(rows, live.eventId));
+    const expectedById = new Map(group.map(p => [p.id, p]));
     if (cakeOf(live) === '0' || members.length !== group.length ||
-        members.some(p => !group.some(g => g.id === p.id))) {
+        members.some(p => !expectedById.has(p.id))) {
         throw new Error('領餅群組已變更，請關閉後重新核對。');
     }
     if (requireArrival && !live.isCheckedIn) throw new Error('簽到已撤銷，請先核對到場人員。');
     if (members.some(g => g.isGiftClaimed) === claim) {
-        throw new Error(claim ? '此組已領餅，請勿重複發放。' : '此組已經取消領餅。');
+        throw new Error(claim ? '此組已領餅，請勿重複發放。' : '此組已撤銷領餅，請勿重複操作。');
     }
-    for (const g of members) g.isGiftClaimed = claim ? 1 : 0;
+    // Another desk may have undone and reissued a gift while this dialog was open.
+    for (const p of members) {
+        const before = expectedById.get(p.id);
+        if (before.giftRevision !== p.giftRevision || before.isGiftClaimed !== p.isGiftClaimed ||
+            nameOf(before) !== nameOf(p)) {
+            throw new Error('領餅紀錄或姓名已更新，請關閉後重新核對。');
+        }
+        p.isGiftClaimed = claim ? 1 : 0;
+        p.giftRevision = (Number(p.giftRevision) || 0) + 1;
+    }
     return rows;
 }
 
@@ -482,13 +500,17 @@ function giftDialog(chosen, afterArrival) {
 }
 
 function undoGift(g) {
+    if (currentViewMode === 'usher' || cakeOf(g) === '0') return;
     const group = giftMembers(g, eventGuests());
-    const undo = button('取消領餅紀錄', 'danger', () => commitAction(
+    const label = isGroup(cakeOf(g)) ? `領餅群組 ${cakeOf(g)}` : '個別領餅';
+    const undo = button('確認撤銷領餅', 'danger', () => commitAction(
         rows => changeGift(rows, g, group, false, false),
-        () => finish('已取消領餅紀錄。簽到狀態不變。')));
-    const body = modal('取消領餅紀錄？', [closeButton('返回'), undo]);
-    body.append(node('p', 'attention', '請先確認喜餅已收回。以下賓客將可重新領取一份。'),
-        node('p', '', group.map(nameOf).join('、')));
+        () => finish(`${label}（${nameOf(g)}）已撤銷領餅。簽到紀錄保留。`)));
+    const body = modal('撤銷領餅？', [closeButton('返回'), undo]);
+    body.append(node('p', 'seat-summary', `${eventLabel()} · ${label}`),
+        node('p', 'attention', '請確認喜餅尚未發出或已收回。'),
+        node('p', 'hint', (group.length > 1 ? '撤銷後整組可重新領取一份。' : '撤銷後可重新領取一份。') + '簽到紀錄不變。'),
+        node('p', '', group.map(p => `${nameOf(p)}（${tableOf(p)}）`).join('、')));
 }
 
 function showTable(g) {
